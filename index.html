@@ -61,6 +61,7 @@ h1 {
 .small {
     font-size: 13px;
     color: #666;
+    margin-top: 4px;
 }
 
 input {
@@ -120,7 +121,7 @@ pre {
 
 <body>
 
-<h1>🚆 Mes Trains v3</h1>
+<h1>🚆 Mes Trains v4</h1>
 
 <div class="tabs">
     <button onclick="showPoissy()">Poissy</button>
@@ -134,12 +135,6 @@ pre {
 const API_KEY = "9dLUSZfWdwwoRMETcN1TAeeFqCWNAy5e";
 
 const POISSY_ID = "stop_area:IDFM:64883";
-
-const ALLOWED_LINES = [
-    "A", "B", "C", "D", "E",
-    "H", "J", "K", "L", "N", "P", "R", "U",
-    "TER", "TRAIN"
-];
 
 function getFavorites() {
     return JSON.parse(localStorage.getItem("favorites") || "[]");
@@ -184,44 +179,39 @@ function formatHeure(dt) {
 }
 
 function isTrainDeparture(dep) {
-    const code = dep.display_informations?.code || "";
-    const commercialMode = dep.display_informations?.commercial_mode || "";
-    const physicalMode = dep.display_informations?.physical_mode || "";
-    const network = dep.display_informations?.network || "";
+    const commercialMode =
+        dep.display_informations?.commercial_mode || "";
 
-    if (ALLOWED_LINES.includes(code)) {
-        return true;
+    const routeCommercialMode =
+        dep.route?.line?.commercial_mode?.name || "";
+
+    const routePhysicalModes =
+        dep.route?.physical_modes || [];
+
+    const linePhysicalModes =
+        dep.route?.line?.physical_modes || [];
+
+    const stopPointPhysicalModes =
+        dep.stop_point?.physical_modes || [];
+
+    const allModes = [
+        commercialMode,
+        routeCommercialMode,
+        ...routePhysicalModes.map(m => m.name),
+        ...linePhysicalModes.map(m => m.name),
+        ...stopPointPhysicalModes.map(m => m.name)
+    ].join(" ").toLowerCase();
+
+    if (allModes.includes("bus")) {
+        return false;
     }
 
-    const text = (
-        code + " " +
-        commercialMode + " " +
-        physicalMode + " " +
-        network
-    ).toLowerCase();
-
-    if (text.includes("rer")) {
-        return true;
-    }
-
-    if (text.includes("train")) {
-        return true;
-    }
-
-    if (text.includes("transilien")) {
-        return true;
-    }
-
-    if (text.includes("ter")) {
-        return true;
-    }
-
-    return false;
+    return true;
 }
 
 async function getDepartures(stopId) {
     const url =
-        `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/stop_areas/${encodeURIComponent(stopId)}/departures?count=30&data_freshness=realtime`;
+        `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/stop_areas/${encodeURIComponent(stopId)}/departures?count=100&data_freshness=realtime`;
 
     return await api(url);
 }
@@ -236,7 +226,7 @@ async function displayDepartures(stopId, title) {
 
         let html = `
             <h2>${title}</h2>
-            <button class="refresh-button" onclick="displayDepartures('${stopId}', '${escapeForHtml(title)}')">
+            <button class="refresh-button" onclick="displayDepartures('${stopId}', '${escapeText(title)}')">
                 🔄 Actualiser
             </button>
         `;
@@ -252,7 +242,10 @@ async function displayDepartures(stopId, title) {
         if (trainDepartures.length === 0) {
             html += `
                 <p>Aucun départ train/RER trouvé.</p>
-                <p class="small">L'API retourne peut-être surtout des bus pour cette gare ou ce point d'arrêt.</p>
+                <p class="small">
+                    L'API retourne probablement les bus de la gare routière pour ce stop_area.
+                    Il faudra éventuellement cibler un stop_point ferroviaire précis de Poissy.
+                </p>
             `;
             content.innerHTML = html;
             return;
@@ -270,15 +263,18 @@ async function displayDepartures(stopId, title) {
             const ligne =
                 dep.display_informations?.code ||
                 dep.display_informations?.label ||
+                dep.route?.line?.code ||
                 "";
 
             const destination =
                 dep.display_informations?.direction ||
+                dep.route?.direction?.name ||
+                dep.route?.name ||
                 "Destination inconnue";
 
             const mode =
                 dep.display_informations?.commercial_mode ||
-                dep.display_informations?.physical_mode ||
+                dep.route?.line?.commercial_mode?.name ||
                 "";
 
             html += `
@@ -337,15 +333,16 @@ async function showNearby() {
                         <div class="card">
                             <b>${station.name}</b>
                             <br><br>
+
                             <button
                                 class="station-button"
-                                onclick="displayDepartures('${station.id}', '${escapeForHtml(station.name)}')">
+                                onclick="displayDepartures('${station.id}', '${escapeText(station.name)}')">
                                 Voir les départs
                             </button>
 
                             <button
                                 class="station-button"
-                                onclick="addFavorite('${station.id}', '${escapeForHtml(station.name)}')">
+                                onclick="addFavorite('${station.id}', '${escapeText(station.name)}')">
                                 ⭐ Ajouter
                             </button>
                         </div>
@@ -407,13 +404,13 @@ async function searchStation() {
 
                     <button
                         class="station-button"
-                        onclick="displayDepartures('${place.id}', '${escapeForHtml(place.name)}')">
+                        onclick="displayDepartures('${place.id}', '${escapeText(place.name)}')">
                         Voir les départs
                     </button>
 
                     <button
                         class="station-button"
-                        onclick="addFavorite('${place.id}', '${escapeForHtml(place.name)}')">
+                        onclick="addFavorite('${place.id}', '${escapeText(place.name)}')">
                         ⭐ Ajouter
                     </button>
                 </div>
@@ -489,7 +486,7 @@ function showFavorites() {
 
                 <button
                     class="station-button"
-                    onclick="displayDepartures('${f.id}', '${escapeForHtml(f.name)}')">
+                    onclick="displayDepartures('${f.id}', '${escapeText(f.name)}')">
                     Départs
                 </button>
 
@@ -505,7 +502,7 @@ function showFavorites() {
     content.innerHTML = html;
 }
 
-function escapeForHtml(text) {
+function escapeText(text) {
     return String(text)
         .replace(/\\/g, "\\\\")
         .replace(/'/g, "\\'")

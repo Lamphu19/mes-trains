@@ -11,53 +11,78 @@ body{
     font-family:Arial,sans-serif;
     margin:0;
     padding:15px;
+    background:#f5f5f5;
+}
+
+h1{
+    margin-top:0;
 }
 
 .tabs{
     display:flex;
-    gap:5px;
-    margin-bottom:15px;
+    gap:8px;
+    margin-bottom:20px;
 }
 
 .tabs button{
     flex:1;
-    padding:10px;
+    border:none;
+    border-radius:10px;
+    padding:12px;
+    background:#0066cc;
+    color:white;
+    font-size:16px;
 }
 
-.card{
-    border:1px solid #ddd;
+.card,
+.train{
+    background:white;
+    border-radius:10px;
+    padding:12px;
+    margin-bottom:10px;
+    box-shadow:0 1px 4px rgba(0,0,0,0.08);
+}
+
+.time{
+    font-size:24px;
+    font-weight:bold;
+}
+
+.line{
+    font-weight:bold;
+    margin-top:4px;
+}
+
+.station-button{
+    margin-top:10px;
+    border:none;
+    border-radius:8px;
+    padding:10px;
+    background:#0066cc;
+    color:white;
+}
+
+input{
+    width:100%;
+    box-sizing:border-box;
+    border:1px solid #ccc;
     border-radius:8px;
     padding:12px;
     margin-bottom:10px;
 }
 
-.train{
-    border:1px solid #ddd;
-    border-radius:8px;
-    padding:10px;
-    margin-top:10px;
-}
-
-.time{
-    font-size:22px;
-    font-weight:bold;
-}
-
-input{
+.action{
     width:100%;
-    padding:10px;
-    box-sizing:border-box;
-}
-
-button{
-    padding:10px;
-}
-
-.result{
-    margin-top:10px;
+    border:none;
+    border-radius:8px;
+    padding:12px;
+    background:#28a745;
+    color:white;
+    margin-bottom:15px;
 }
 </style>
 </head>
+
 <body>
 
 <h1>🚆 Mes Trains</h1>
@@ -72,133 +97,330 @@ button{
 
 <script>
 
-const API_KEY = "9dLUSZfWdwwoRMETcN1TAeeFqCWNAy5e";
+const API_KEY = "TA_CLE_API_ICI";
 
 const POISSY_ID = "stop_area:IDFM:64883";
 
-function api(url){
-    return fetch(url,{
+function getFavorites() {
+    return JSON.parse(
+        localStorage.getItem("favorites") || "[]"
+    );
+}
+
+function saveFavorites(favorites) {
+    localStorage.setItem(
+        "favorites",
+        JSON.stringify(favorites)
+    );
+}
+
+async function api(url) {
+
+    const response = await fetch(url,{
         headers:{
             apikey:API_KEY
         }
-    }).then(r=>r.json());
-}
-
-async function departures(stopId){
-
-    const url =
-    `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/stop_areas/${encodeURIComponent(stopId)}/departures?count=10&data_freshness=realtime`;
-
-    const data = await api(url);
-
-    let html = "";
-
-    if(!data.departures){
-        return "<p>Aucun départ.</p>";
-    }
-
-    data.departures.forEach(dep=>{
-
-        let date =
-            dep.stop_date_time?.departure_date_time || "";
-
-        let heure = date.length >= 12
-            ? date.substring(8,10)+":"+date.substring(10,12)
-            : "?";
-
-        let dest =
-            dep.display_informations?.direction ||
-            "Destination inconnue";
-
-        let ligne =
-            dep.display_informations?.code || "";
-
-        html += `
-        <div class="train">
-            <div class="time">${heure}</div>
-            <div>Ligne ${ligne}</div>
-            <div>${dest}</div>
-        </div>
-        `;
     });
 
-    return html;
+    return response.json();
 }
 
-async function showPoissy(){
+async function getDepartures(stopId){
 
-    document.getElementById("content").innerHTML =
+    const url =
+        `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/stop_areas/${encodeURIComponent(stopId)}/departures?count=10&data_freshness=realtime`;
+
+    return await api(url);
+}
+
+async function displayDepartures(stopId,title){
+
+    const content =
+        document.getElementById("content");
+
+    content.innerHTML =
         "<p>Chargement...</p>";
 
-    const html = await departures(POISSY_ID);
+    try{
 
-    document.getElementById("content").innerHTML =
-        "<h2>🚆 Poissy</h2>" + html;
+        const data =
+            await getDepartures(stopId);
+
+        let html =
+            `<h2>${title}</h2>`;
+
+        if(!data.departures ||
+            data.departures.length===0){
+
+            html +=
+                "<p>Aucun départ trouvé.</p>";
+
+            content.innerHTML = html;
+            return;
+        }
+
+        data.departures.forEach(dep=>{
+
+            const dt =
+              dep.stop_date_time?.departure_date_time || "";
+
+            let heure = "?";
+
+            if(dt.length >= 12){
+
+                heure =
+                    dt.substring(8,10)
+                    + ":"
+                    + dt.substring(10,12);
+            }
+
+            const ligne =
+                dep.display_informations?.code || "";
+
+            const destination =
+                dep.display_informations?.direction ||
+                "Destination inconnue";
+
+            html += `
+                <div class="train">
+                    <div class="time">${heure}</div>
+                    <div class="line">Ligne ${ligne}</div>
+                    <div>${destination}</div>
+                </div>
+            `;
+        });
+
+        content.innerHTML = html;
+
+    }
+    catch(error){
+
+        content.innerHTML =
+        `<pre>${error}</pre>`;
+    }
+}
+
+function showPoissy(){
+
+    displayDepartures(
+        POISSY_ID,
+        "🚆 Poissy"
+    );
 }
 
 async function showNearby(){
 
-    document.getElementById("content").innerHTML =
+    const content =
+        document.getElementById("content");
+
+    content.innerHTML =
         "<p>Recherche GPS...</p>";
 
     navigator.geolocation.getCurrentPosition(
-        async pos => {
 
-            const lat = pos.coords.latitude;
-            const lon = pos.coords.longitude;
+        async function(position){
 
-            const url =
-                `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/places?q=&from=${lon};${lat}`;
+            const lat =
+                position.coords.latitude;
 
-            const data = await api(url);
+            const lon =
+                position.coords.longitude;
 
-            let html = "<h2>📍 Gares proches</h2>";
+            try{
 
-            (data.places || [])
-            .filter(p => p.embedded_type === "stop_area")
-            .slice(0,10)
-            .forEach(place=>{
+                const data = await api(
+                    `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/places?q=&from=${lon};${lat}`
+                );
 
-                html += `
-                <div class="card">
-                    <b>${place.name}</b><br>
-                    <button onclick="openStation('${place.id}')">
-                        Voir les départs
-                    </button>
-                </div>
-                `;
-            });
+                let html =
+                    "<h2>📍 Gares proches</h2>";
 
-            document.getElementById("content").innerHTML =
-                html;
+                const stations =
+                    (data.places || [])
+                    .filter(
+                        p => p.embedded_type === "stop_area"
+                    )
+                    .slice(0,10);
 
+                if(stations.length === 0){
+
+                    html +=
+                    "<p>Aucune gare trouvée.</p>";
+                }
+
+                stations.forEach(station=>{
+
+                    html += `
+                    <div class="card">
+                        <b>${station.name}</b>
+                        <br><br>
+                        <button
+                            class="station-button"
+                            onclick="displayDepartures('${station.id}','${station.name}')">
+                            Voir les départs
+                        </button>
+                    </div>`;
+                });
+
+                content.innerHTML = html;
+
+            }
+            catch(error){
+
+                content.innerHTML =
+                    `<pre>${error}</pre>`;
+            }
         },
-        err => {
-            document.getElementById("content").innerHTML =
-                "GPS indisponible";
+
+        function(){
+
+            content.innerHTML =
+            "<p>Localisation refusée.</p>";
         }
     );
 }
 
-async function openStation(id){
+async function searchStation(){
 
-    document.getElementById("content").innerHTML =
-        "<p>Chargement...</p>";
+    const text =
+        document.getElementById("stationSearch")
+        .value
+        .trim();
 
-    const html = await departures(id);
+    if(!text){
+        return;
+    }
 
-    document.getElementById("content").innerHTML =
-        `<button onclick="showNearby()">⬅ Retour</button>` +
-        html;
-}
-
-function getFavorites(){
-    return JSON.parse(
-        localStorage.getItem("favStations") || "[]"
+    const data = await api(
+        `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/places?q=${encodeURIComponent(text)}`
     );
+
+    let html = "";
+
+    (data.places || [])
+    .filter(
+        place =>
+        place.embedded_type === "stop_area"
+    )
+    .forEach(place=>{
+
+        html += `
+        <div class="card">
+
+            <b>${place.name}</b>
+
+            <br><br>
+
+            <button
+                class="station-button"
+                onclick="addFavorite('${place.id}','${place.name.replace(/'/g,'')}')">
+                ⭐ Ajouter
+            </button>
+
+        </div>
+        `;
+    });
+
+    document.getElementById(
+        "searchResults"
+    ).innerHTML = html;
 }
 
-function saveFavorites(data){
-    localStorage.setItem(
-        "favStations",
-        JSON.stringify
+function addFavorite(id,name){
+
+    const favorites =
+        getFavorites();
+
+    const exists =
+        favorites.find(
+            f => f.id === id
+        );
+
+    if(!exists){
+
+        favorites.push({
+            id:id,
+            name:name
+        });
+
+        saveFavorites(
+            favorites
+        );
+    }
+
+    showFavorites();
+}
+
+function removeFavorite(id){
+
+    const filtered =
+        getFavorites().filter(
+            f => f.id !== id
+        );
+
+    saveFavorites(filtered);
+
+    showFavorites();
+}
+
+function showFavorites(){
+
+    const content =
+        document.getElementById("content");
+
+    const favorites =
+        getFavorites();
+
+    let html = `
+        <h2>⭐ Favoris</h2>
+
+        <input
+            id="stationSearch"
+            placeholder="Chercher une gare">
+
+        <button
+            class="action"
+            onclick="searchStation()">
+            Rechercher
+        </button>
+
+        <div id="searchResults"></div>
+
+        <hr>
+    `;
+
+    favorites.forEach(f=>{
+
+        html += `
+        <div class="card">
+
+            <b>${f.name}</b>
+
+            <br><br>
+
+            <button
+                class="station-button"
+                onclick="displayDepartures('${f.id}','${f.name}')">
+                Départs
+            </button>
+
+            <button
+                class="station-button"
+                style="background:#dc3545"
+                onclick="removeFavorite('${f.id}')">
+                Supprimer
+            </button>
+
+        </div>
+        `;
+    });
+
+    content.innerHTML = html;
+}
+
+showPoissy();
+
+</script>
+
+</body>
+</html>

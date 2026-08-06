@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Mes Trains</title>
+
+<style>
+body{
+    font-family:Arial,sans-serif;
+    max-width:600px;
+    margin:auto;
+    padding:20px;
+}
+
+button{
+    width:100%;
+    padding:15px;
+    font-size:18px;
+    background:#0066cc;
+    color:white;
+    border:none;
+    border-radius:8px;
+}
+
+.card{
+    margin-top:15px;
+    padding:15px;
+    border:1px solid #ddd;
+    border-radius:8px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🚆 Mes Trains</h1>
+
+<button onclick="localiser()">
+Trouver les gares proches
+</button>
+
+<div id="resultat"></div>
+
+<script>
+function localiser() {
+
+    navigator.geolocation.getCurrentPosition(
+        function(position){
+
+            document.getElementById("resultat").innerHTML = `
+            <div class="card">
+                <h3>Position détectée</h3>
+                <p>Latitude : ${position.coords.latitude}</p>
+                <p>Longitude : ${position.coords.longitude}</p>
+            </div>`;
+        },
+        function(){
+            alert("Impossible d'obtenir la localisation.");
+        }
+    );
+
+}
+</script>
+
+</body>
+</html>

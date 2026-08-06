@@ -314,9 +314,8 @@ async function showNearby() {
 
             try {
                 const data = await api(
-                    `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/places?q=&from=${lon};${lat}`
-                );
-
+                    `https://prim.iledefrance-mobilites.fr/marketplace/v2/navitia/places?q=gare&type%5B%5D=stop_area&from=${lon};${lat}&count=10`
+                    );
                 let html = "<h2>📍 Gares proches</h2>";
 
                 const stations =
